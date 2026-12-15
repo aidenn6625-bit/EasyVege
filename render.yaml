@@ -1,0 +1,30 @@
+# Render Blueprint for the EasyVege Go API (free web service).
+# Render dashboard -> New -> Blueprint -> pick this repository. See DEPLOYMENT.md.
+#
+# Secrets are NOT stored here: `sync: false` makes Render ask for each value
+# when the Blueprint is first applied (and keeps them in the dashboard after).
+services:
+  - type: web
+    name: easyvege-api                # becomes https://easyvege-api.onrender.com if the name is free
+    runtime: docker
+    plan: free
+    region: singapore                 # pick the region closest to your Supabase project
+    branch: main
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health          # 200 only when PostgreSQL answers
+    autoDeployTrigger: checksPass     # deploy a new commit only after GitHub CI passes
+    buildFilter:
+      paths:
+        - backend/**                  # frontend / docs changes do not redeploy the API
+        - render.yaml
+    envVars:
+      - key: DB_URL                   # Supabase transaction pooler URI (port 6543), see .env.example
+        sync: false
+      - key: ALLOWED_ORIGINS          # your Vercel URL, e.g. https://easyvege.vercel.app
+        sync: false
+      - key: NTFY_TOPIC               # long, unguessable topic; leave empty to disable pushes
+        sync: false
+      - key: EXPIRY_SWEEP_INTERVAL
+        value: 1m
+      # PORT is set by Render automatically; the server reads it.

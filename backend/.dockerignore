@@ -1,0 +1,10 @@
+# Keep the build context to what `go build ./cmd/api` needs.
+bin/
+*.exe
+*_test.go
+internal/testdb/
+scripts/
+seeds/
+migrations/
+Dockerfile
+.dockerignore

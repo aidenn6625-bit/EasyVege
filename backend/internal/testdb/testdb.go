@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/easyvege/backend/internal/config"
+	"github.com/easyvege/backend/internal/db"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -56,7 +57,9 @@ func New(t testing.TB, name string) *pgxpool.Pool {
 		t.Fatalf("create test database: %v", err)
 	}
 
-	cfg, err := pgxpool.ParseConfig(url)
+	// Same pool settings as production (db.PoolConfig), so a TEST_DB_URL that
+	// points at a transaction pooler exercises the simple-protocol path.
+	cfg, err := db.PoolConfig(url)
 	if err != nil {
 		t.Fatalf("parse db url: %v", err)
 	}

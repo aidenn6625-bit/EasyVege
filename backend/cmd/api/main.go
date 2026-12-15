@@ -52,6 +52,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
+	log.Info("connected to database",
+		"host", pool.Config().ConnConfig.Host, "port", pool.Config().ConnConfig.Port,
+		"query_exec_mode", pool.Config().ConnConfig.DefaultQueryExecMode.String())
 
 	ntfy := notify.NewNtfy(cfg.NtfyURL, cfg.NtfyTopic, log)
 	if ntfy == nil {

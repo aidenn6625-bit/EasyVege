@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"strings"
 
+	"github.com/easyvege/backend/internal/db"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -24,6 +25,10 @@ const (
 )
 
 var errQtyFormat = errors.New("must be a number with at most 3 decimal places")
+
+// Send Qty parameters as NUMERIC even when pgx has to infer parameter types
+// itself (simple protocol behind a connection pooler); see db.PoolConfig.
+func init() { db.RegisterDefaultType(Qty(0), "numeric") }
 
 // ParseQty parses a decimal string such as "12", "2.5" or "0.125".
 func ParseQty(s string) (Qty, error) {
