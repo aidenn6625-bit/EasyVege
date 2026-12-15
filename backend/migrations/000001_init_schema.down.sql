@@ -1,0 +1,10 @@
+BEGIN;
+
+DROP TABLE IF EXISTS stock_ledger;
+DROP TABLE IF EXISTS order_allocations;
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS batches;
+DROP TABLE IF EXISTS products;
+
+COMMIT;

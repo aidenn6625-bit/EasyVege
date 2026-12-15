@@ -1,0 +1,28 @@
+# Local development database only. Production uses Supabase.
+#   docker compose up -d       # start (first start runs migrations + seed)
+#   docker compose down -v     # stop and wipe data (next start re-runs migrations + seed)
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: easyvege-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-easyvege}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-easyvege}
+      TZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/migrations:/migrations:ro
+      - ./backend/seeds:/seeds:ro
+      - ./backend/scripts/docker-initdb.sh:/docker-entrypoint-initdb.d/00-easyvege.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

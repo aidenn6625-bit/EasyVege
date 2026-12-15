@@ -1,0 +1,138 @@
+# EasyVege CI: runs on every push and pull request.
+#
+#   go   - applies the SQL migrations + seed to a fresh PostgreSQL 16, runs the
+#          schema smoke test, then go vet and go test ./... (unit + integration).
+#   e2e  - installs Playwright + Chromium and runs the browser tests. Playwright
+#          itself resets the easyvege_e2e database and starts the Go API and
+#          frontend servers (see e2e/playwright.config.js). The HTML report is
+#          uploaded when a test fails.
+#
+# Each job gets its own throwaway PostgreSQL service container; no secrets are needed.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A newer push to the same branch cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  POSTGRES_USER: easyvege
+  POSTGRES_PASSWORD: ci_only_password
+  POSTGRES_DB: easyvege
+  DB_URL: postgres://easyvege:ci_only_password@localhost:5432/easyvege?sslmode=disable
+
+jobs:
+  go:
+    name: Migrations + Go tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # Literal values: the env context is not available in service definitions.
+          POSTGRES_USER: easyvege
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: easyvege
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U easyvege -d easyvege"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Install psql client
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+
+      - name: Apply SQL migrations, seed, and run the schema smoke test
+        env:
+          PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}
+        run: |
+          set -euo pipefail
+          run_sql() { psql -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -f "$1"; }
+          # Globs expand in sorted order, so migrations apply as 000001, 000002, ...
+          for f in backend/migrations/*.up.sql; do echo "applying $f"; run_sql "$f"; done
+          for f in backend/seeds/*.sql; do echo "seeding $f"; run_sql "$f"; done
+          run_sql backend/scripts/smoke_test.sql
+
+      - name: go vet
+        working-directory: backend
+        run: go vet ./...
+
+      - name: go test
+        working-directory: backend
+        # Integration tests create and drop their own easyvege_test_* databases via DB_URL.
+        run: go test -count=1 ./...
+
+  e2e:
+    name: Playwright e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # Literal values: the env context is not available in service definitions.
+          POSTGRES_USER: easyvege
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: easyvege
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U easyvege -d easyvege"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+
+    defaults:
+      run:
+        working-directory: e2e
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Compile the Go servers (warms the build cache so Playwright starts them fast)
+        working-directory: backend
+        run: go build ./cmd/api ./cmd/web
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install e2e dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        # Starts `go run ./cmd/api` and `go run ./cmd/web` from backend/ against a
+        # fresh easyvege_e2e database, with NTFY_TOPIC empty (no real pushes).
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14

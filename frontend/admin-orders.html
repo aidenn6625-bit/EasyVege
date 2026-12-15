@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Orders · EasyVege</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27%23047857%27 d=%27M17 8C8 10 5.9 16.2 3.8 21.3l1.9.7.9-2.3c.5.2 1 .3 1.4.3C19 20 22 3 22 3c-1 2-8 2.3-13 3.3S2 11.5 2 13.5s1.8 3.8 1.8 3.8C7 8 17 8 17 8z%27/%3E%3C/svg%3E">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <header id="nav"></header>
+
+  <main class="mx-auto max-w-6xl space-y-6 px-4 py-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Orders</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Active orders hold their stock for 3 days, then expire and the stock is returned.
+          <span id="updated" class="whitespace-nowrap"></span>
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="refresh" class="btn-secondary" type="button">↻ Refresh</button>
+        <button id="add-order" class="btn-primary" type="button">+ Add order</button>
+      </div>
+    </div>
+
+    <div id="load-error"></div>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <section class="space-y-4 lg:col-span-2" aria-label="Orders">
+        <div id="status-tabs" class="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-sm" role="tablist"></div>
+        <div id="order-list" class="space-y-3">
+          <p class="text-sm text-slate-500">Loading orders…</p>
+        </div>
+      </section>
+
+      <aside class="space-y-6">
+        <section class="card overflow-hidden" aria-labelledby="stock-heading">
+          <h2 id="stock-heading" class="border-b border-slate-200 px-4 py-3 font-semibold text-slate-900">Available stock</h2>
+          <ul id="stock-list" class="divide-y divide-slate-100 text-sm"></ul>
+        </section>
+        <section class="card overflow-hidden" aria-labelledby="moves-heading">
+          <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+            <h2 id="moves-heading" class="font-semibold text-slate-900">Latest stock movements</h2>
+            <a href="admin-inventory.html#ledger-heading" class="text-xs font-medium text-emerald-700 hover:underline">Full ledger →</a>
+          </div>
+          <ul id="moves-list" class="divide-y divide-slate-100 text-sm"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Add / edit order modal -->
+  <dialog id="order-dialog" class="modal" aria-labelledby="od-title">
+    <form id="order-form" class="flex max-h-[calc(100vh-2rem)] flex-col" novalidate>
+      <div class="border-b border-slate-200 px-6 py-4">
+        <h2 id="od-title" class="text-lg font-semibold text-slate-900">Add order</h2>
+        <p id="od-subtitle" class="hint"></p>
+      </div>
+      <div class="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+        <div>
+          <label class="label" for="od-company">Company name</label>
+          <input id="od-company" class="input" type="text" maxlength="200" autocomplete="organization" required>
+        </div>
+        <div>
+          <div class="mb-1 flex items-center justify-between">
+            <span class="label mb-0">Items</span>
+            <button id="od-add-item" type="button" class="btn-ghost text-xs">+ Add item</button>
+          </div>
+          <div id="od-items" class="space-y-2"></div>
+          <p class="hint">Stock is taken from the batches that expire soonest (FEFO).</p>
+        </div>
+        <div id="od-error"></div>
+      </div>
+      <div class="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
+        <button type="button" class="btn-secondary" data-close>Cancel</button>
+        <button id="od-submit" type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/pages/admin-orders.js"></script>
+</body>
+</html>

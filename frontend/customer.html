@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Vegetables · EasyVege</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27%23047857%27 d=%27M17 8C8 10 5.9 16.2 3.8 21.3l1.9.7.9-2.3c.5.2 1 .3 1.4.3C19 20 22 3 22 3c-1 2-8 2.3-13 3.3S2 11.5 2 13.5s1.8 3.8 1.8 3.8C7 8 17 8 17 8z%27/%3E%3C/svg%3E">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <header id="nav"></header>
+
+  <main class="mx-auto max-w-6xl px-4 py-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Order fresh vegetables</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Live stock. Your order holds the stock for 3 days.
+          <span id="updated" class="whitespace-nowrap"></span>
+        </p>
+      </div>
+      <button id="refresh" class="btn-secondary" type="button">↻ Refresh</button>
+    </div>
+
+    <div id="load-error" class="mt-6"></div>
+
+    <section id="product-grid" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Vegetables">
+      <p class="text-sm text-slate-500">Loading vegetables…</p>
+    </section>
+  </main>
+
+  <!-- Order confirmation modal -->
+  <dialog id="order-dialog" class="modal" aria-labelledby="om-title">
+    <form id="order-form" class="flex max-h-[calc(100vh-2rem)] flex-col" novalidate>
+      <div class="border-b border-slate-200 px-6 py-4">
+        <h2 id="om-title" class="text-lg font-semibold text-slate-900">Order</h2>
+        <p id="om-available" class="hint"></p>
+      </div>
+
+      <div class="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+        <div id="om-fields" class="space-y-4">
+          <div>
+            <label class="label" for="om-company">Company name <span class="text-red-600">*</span></label>
+            <input id="om-company" class="input" type="text" maxlength="200" autocomplete="organization" placeholder="e.g. Green Leaf Cafe" required>
+          </div>
+          <div>
+            <label class="label" for="om-quantity">Quantity <span id="om-unit" class="font-normal text-slate-400"></span></label>
+            <input id="om-quantity" class="input" type="number" inputmode="decimal" min="0.001" step="any" required>
+          </div>
+          <div id="om-error"></div>
+        </div>
+
+        <div id="om-success"></div>
+
+        <!-- Every request sent from this modal and the server's answer. Space for
+             two lines is reserved up front so the modal does not grow, and the
+             Confirm button does not move, between the two clicks of a double-click. -->
+        <div id="om-responses-wrap">
+          <p class="label">Server responses</p>
+          <ol id="om-responses" class="min-h-[5.25rem] space-y-1.5 text-sm"></ol>
+        </div>
+
+        <p class="text-xs text-slate-400">
+          Order reference (idempotency key): <span id="om-key" class="font-mono"></span><br>
+          Created when this window opened. Submitting twice sends the same reference, so only one order is placed.
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
+        <button type="button" class="btn-secondary" data-close id="om-cancel">Cancel</button>
+        <button id="om-confirm" type="submit" class="btn-primary min-w-[10rem]">Confirm Order</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/pages/customer.js"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Inventory · EasyVege</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27%23047857%27 d=%27M17 8C8 10 5.9 16.2 3.8 21.3l1.9.7.9-2.3c.5.2 1 .3 1.4.3C19 20 22 3 22 3c-1 2-8 2.3-13 3.3S2 11.5 2 13.5s1.8 3.8 1.8 3.8C7 8 17 8 17 8z%27/%3E%3C/svg%3E">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased">
+  <header id="nav"></header>
+
+  <main class="mx-auto max-w-6xl space-y-8 px-4 py-8">
+    <!-- Page header -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Inventory</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Available stock counts only batches that have not expired.
+          <span id="updated" class="whitespace-nowrap"></span>
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="refresh" class="btn-secondary" type="button">↻ Refresh</button>
+        <button id="run-expiry" class="btn-secondary" type="button">Trigger Expiry Check</button>
+      </div>
+    </div>
+
+    <div id="load-error"></div>
+    <div id="expiry-result"></div>
+
+    <div class="grid gap-8 lg:grid-cols-3">
+      <!-- Stock + batches -->
+      <section class="space-y-6 lg:col-span-2" aria-labelledby="stock-heading">
+        <h2 id="stock-heading" class="sr-only">Current stock</h2>
+        <div id="stock-cards" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <p class="text-sm text-slate-500">Loading stock…</p>
+        </div>
+        <div id="batch-lists" class="space-y-6"></div>
+      </section>
+
+      <!-- Restock form -->
+      <aside class="lg:col-span-1">
+        <form id="restock-form" class="card space-y-4 p-5 lg:sticky lg:top-6" novalidate>
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900">Restock Batch</h2>
+            <p class="hint">Adds a new delivery and logs a <strong>+restock</strong> ledger entry.</p>
+          </div>
+          <div>
+            <label class="label" for="rs-product">Vegetable</label>
+            <select id="rs-product" class="input" required>
+              <option value="">Loading…</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="rs-quantity">Quantity <span id="rs-unit" class="font-normal text-slate-400"></span></label>
+            <input id="rs-quantity" class="input" type="number" inputmode="decimal" min="0.001" step="any" placeholder="e.g. 25" required>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="rs-arrival">Arrival date</label>
+              <input id="rs-arrival" class="input" type="date" required>
+            </div>
+            <div>
+              <label class="label" for="rs-expiry">Expiry date</label>
+              <input id="rs-expiry" class="input" type="date" required>
+            </div>
+          </div>
+          <div id="restock-error"></div>
+          <button id="rs-submit" class="btn-primary w-full" type="submit">Add batch</button>
+        </form>
+      </aside>
+    </div>
+
+    <!-- Ledger -->
+    <section class="card overflow-hidden" aria-labelledby="ledger-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div>
+          <h2 id="ledger-heading" class="text-lg font-semibold text-slate-900">Stock Movement Ledger</h2>
+          <p class="hint">Every change to stock, newest first. Entries are never edited or removed.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="ledger-product" class="text-sm text-slate-500">Vegetable</label>
+          <select id="ledger-product" class="input w-40">
+            <option value="">All</option>
+          </select>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Time</th><th>Vegetable</th><th>Batch</th><th>Reason</th><th class="num">Amount</th><th>Order</th><th>Note</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-body">
+            <tr><td colspan="7" class="text-slate-500">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/pages/admin-inventory.js"></script>
+</body>
+</html>
