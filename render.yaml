@@ -25,6 +25,12 @@ services:
         sync: false
       - key: NTFY_TOPIC               # long, unguessable topic; leave empty to disable pushes
         sync: false
+      - key: NTFY_TOKEN               # optional ntfy.sh access token (tk_...); avoids shared-IP 429s
+        sync: false
       - key: EXPIRY_SWEEP_INTERVAL
         value: 1m
+      - key: DEMO_MODE                # public demo: wipes ALL data and reloads samples daily
+        value: "true"
+      - key: DEMO_RESET_INTERVAL      # daily at 00:00 UTC (08:00 Singapore time)
+        value: 24h
       # PORT is set by Render automatically; the server reads it.

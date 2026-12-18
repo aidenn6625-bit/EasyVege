@@ -13,10 +13,13 @@
 //	PUT    /api/admin/orders/{id}    edit company_name and/or items
 //	DELETE /api/admin/orders/{id}    soft-delete, returning stock
 //	POST   /api/admin/run-expiry     run the expiry sweep now
+//	GET    /api/demo                 demo mode status for the banner ({"enabled":false} when off)
+//	POST   /api/admin/demo/reset     reset the demo data now (404 unless DEMO_MODE is on)
 package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -24,6 +27,7 @@ import (
 	"time"
 
 	"github.com/easyvege/backend/internal/apperr"
+	"github.com/easyvege/backend/internal/demo"
 	"github.com/easyvege/backend/internal/inventory"
 	"github.com/easyvege/backend/internal/orders"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -40,17 +44,29 @@ type Server struct {
 	inventory *inventory.Store
 	orders    *orders.Service
 	notifier  Notifier
+	demo      *demo.Resetter // nil unless DEMO_MODE is on
 	log       *slog.Logger
 }
 
+// Option configures optional parts of the handler.
+type Option func(*Server)
+
+// WithDemo enables the demo endpoints. A nil resetter leaves demo mode off.
+func WithDemo(r *demo.Resetter) Option {
+	return func(s *Server) { s.demo = r }
+}
+
 // NewHandler builds the full HTTP handler. notifier may be nil.
-func NewHandler(pool *pgxpool.Pool, notifier Notifier, allowedOrigins []string, log *slog.Logger) http.Handler {
+func NewHandler(pool *pgxpool.Pool, notifier Notifier, allowedOrigins []string, log *slog.Logger, opts ...Option) http.Handler {
 	s := &Server{
 		pool:      pool,
 		inventory: inventory.NewStore(pool),
 		orders:    orders.NewService(pool),
 		notifier:  notifier,
 		log:       log,
+	}
+	for _, opt := range opts {
+		opt(s)
 	}
 
 	mux := http.NewServeMux()
@@ -64,6 +80,8 @@ func NewHandler(pool *pgxpool.Pool, notifier Notifier, allowedOrigins []string, 
 	mux.HandleFunc("PUT /api/admin/orders/{id}", s.updateOrder)
 	mux.HandleFunc("DELETE /api/admin/orders/{id}", s.deleteOrder)
 	mux.HandleFunc("POST /api/admin/run-expiry", s.runExpiry)
+	mux.HandleFunc("GET /api/demo", s.demoStatus)
+	mux.HandleFunc("POST /api/admin/demo/reset", s.demoReset)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, errorBody{Error: "no such endpoint: " + r.Method + " " + r.URL.Path})
 	})
@@ -254,4 +272,35 @@ func positiveIntParam(v *apperr.Validation, raw, name string, def, max int64) in
 		return def
 	}
 	return n
+}
+
+func (s *Server) demoStatus(w http.ResponseWriter, r *http.Request) {
+	if s.demo == nil {
+		writeJSON(w, http.StatusOK, demo.Status{Enabled: false})
+		return
+	}
+	st, err := s.demo.Status(r.Context())
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) demoReset(w http.ResponseWriter, r *http.Request) {
+	if s.demo == nil {
+		writeJSON(w, http.StatusNotFound, errorBody{Error: "demo mode is off"})
+		return
+	}
+	err := s.demo.ResetNow(r.Context())
+	if errors.Is(err, demo.ErrTooSoon) {
+		writeJSON(w, http.StatusTooManyRequests, errorBody{Error: err.Error()})
+		return
+	}
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	s.log.Info("demo data reset", "when", "requested")
+	s.demoStatus(w, r)
 }

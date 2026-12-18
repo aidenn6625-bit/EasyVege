@@ -20,6 +20,7 @@ import (
 	"github.com/easyvege/backend/internal/api"
 	"github.com/easyvege/backend/internal/config"
 	"github.com/easyvege/backend/internal/db"
+	"github.com/easyvege/backend/internal/demo"
 	"github.com/easyvege/backend/internal/notify"
 	"github.com/easyvege/backend/internal/orders"
 )
@@ -56,9 +57,31 @@ func run(log *slog.Logger) error {
 		"host", pool.Config().ConnConfig.Host, "port", pool.Config().ConnConfig.Port,
 		"query_exec_mode", pool.Config().ConnConfig.DefaultQueryExecMode.String())
 
-	ntfy := notify.NewNtfy(cfg.NtfyURL, cfg.NtfyTopic, log)
-	if ntfy == nil {
+	ntfy := notify.NewNtfy(cfg.NtfyURL, cfg.NtfyTopic, cfg.NtfyToken, log)
+	switch {
+	case ntfy == nil:
 		log.Warn("NTFY_TOPIC is empty: new-order notifications are disabled")
+	case cfg.NtfyToken == "":
+		log.Info("ntfy notifications enabled (anonymous; set NTFY_TOKEN to avoid shared-IP rate limits)")
+	default:
+		log.Info("ntfy notifications enabled (authenticated with NTFY_TOKEN)")
+	}
+
+	// Public demo: if a scheduled reset came due while the server was down or
+	// asleep, do it now, before the first request is served, then keep checking.
+	var demoResetter *demo.Resetter
+	demoDone := make(chan struct{})
+	if cfg.DemoMode {
+		demoResetter = demo.New(pool, cfg.DemoResetInterval)
+		log.Warn("DEMO_MODE is on: all data is replaced with sample data on schedule",
+			"reset_interval", cfg.DemoResetInterval.String())
+		demoResetter.CheckNow(ctx, log)
+		go func() {
+			defer close(demoDone)
+			demoResetter.Run(ctx, time.Minute, log)
+		}()
+	} else {
+		close(demoDone)
 	}
 
 	// Catch up on anything that expired while the server was down, then keep
@@ -77,7 +100,7 @@ func run(log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           api.NewHandler(pool, ntfy, cfg.AllowedOrigins, log),
+		Handler:           api.NewHandler(pool, ntfy, cfg.AllowedOrigins, log, api.WithDemo(demoResetter)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -104,6 +127,7 @@ func run(log *slog.Logger) error {
 	err = srv.Shutdown(shutdownCtx)
 	stop()
 	<-sweeperDone
+	<-demoDone
 	ntfy.Wait() // let in-flight notifications finish
 	return err
 }

@@ -186,6 +186,8 @@ Supabase (database) + Render (API, `render.yaml` + `backend/Dockerfile`) + Verce
 | PUT | `/api/admin/orders/{id}` | edit `{company_name?, items?}` |
 | DELETE | `/api/admin/orders/{id}` | mark deleted and return its stock |
 | POST | `/api/admin/run-expiry` | run the expiry sweep now |
+| GET | `/api/demo` | demo banner data: `{"enabled":false}`, or the reset interval and last/next reset times |
+| POST | `/api/admin/demo/reset` | reset the demo data now (only with `DEMO_MODE=true`; `429` within a minute of the last reset) |
 
 `201` created · `200` repeated `idempotency_key` (same order, no stock taken) · `400` invalid input
 (`details` lists every bad field) · `404` unknown order · `409` insufficient stock (`details` shows
@@ -202,6 +204,7 @@ backend/
   internal/inventory/   batches, FEFO allocation, stock ledger, exact decimal Qty type
   internal/orders/      create / edit / delete orders, RunExpirySweep
   internal/notify/      ntfy push notifications (sent after commit)
+  internal/demo/        public demo: scheduled reset to fresh sample data (DEMO_MODE)
   internal/db/          pgx pool (Supabase pooler aware), error helpers
   migrations/           versioned schema (NNNNNN_name.up/down.sql)
   Dockerfile            multi-stage build -> ~20 MB distroless image
@@ -216,5 +219,7 @@ DEPLOYMENT.md           production setup guide
 ## Known limitations
 
 - The admin pages have **no authentication**: fine for a demo, required before real use.
+  The public deployment runs with `DEMO_MODE=true`, so whatever visitors change is replaced with
+  clean sample data every day at 00:00 UTC (or sooner from the banner's reset button).
 - Expiry dates follow the **UTC** calendar.
 - The vegetable catalogue is managed in SQL; stock and orders are managed in the app.

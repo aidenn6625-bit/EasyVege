@@ -79,6 +79,12 @@ export const api = {
   updateOrder: (id, body) =>
     request("PUT", `/api/admin/orders/${encodeURIComponent(id)}`, body).then((r) => r.data),
 
+  /** GET /api/demo -> {enabled:false} or {enabled:true, reset_interval, last_reset_at, next_reset_at} */
+  demoStatus: () => request("GET", "/api/demo").then((r) => r.data),
+
+  /** POST /api/admin/demo/reset -> demo status (429 if the last reset was under a minute ago) */
+  resetDemo: () => request("POST", "/api/admin/demo/reset").then((r) => r.data),
+
   /** DELETE /api/admin/orders/{id} -> order (status "deleted") */
   deleteOrder: (id) => request("DELETE", `/api/admin/orders/${encodeURIComponent(id)}`).then((r) => r.data),
 };

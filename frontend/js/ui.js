@@ -213,13 +213,18 @@ export function renderNav(activeKey) {
           <span class="h-2 w-2 rounded-full bg-slate-300"></span> Checking API…
         </span>
       </div>
-    </div>`);
+    </div>
+    <div id="demo-banner"></div>`);
 
   const pill = document.getElementById("api-status");
+  let demoShown = false;
   const check = async () => {
     try {
       await api.health();
       render(pill, html`<span class="h-2 w-2 rounded-full bg-emerald-500"></span> API online`);
+      // The free-tier API may still be waking up on the first check, so the
+      // banner is loaded on the first successful health check, not on page load.
+      if (!demoShown) demoShown = await renderDemoBanner();
     } catch (e) {
       const label = e.status === 500 ? "API up, database down" : "API offline";
       render(pill, html`<span class="h-2 w-2 rounded-full bg-red-500"></span> ${label}`);
@@ -227,6 +232,67 @@ export function renderNav(activeKey) {
   };
   check();
   setInterval(() => { if (!document.hidden) check(); }, 15_000);
+}
+
+// ---------------------------------------------------------------------------
+// Demo banner (shown only when the backend runs with DEMO_MODE=true)
+// ---------------------------------------------------------------------------
+
+/** Next reset as local time plus a countdown, e.g. "8:00 AM (in 5h 12m)". */
+function fmtNextReset(iso) {
+  const time = new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return `${time} your time (${fmtRelative(iso)})`;
+}
+
+function demoScheduleText(status) {
+  const daily = status.reset_interval === "24h0m0s";
+  return daily ? "every day" : `every ${status.reset_interval.replace(/0m0s$/, "")}`;
+}
+
+/** Fetches the demo status and renders the banner. Resolves true once settled (shown or not needed). */
+async function renderDemoBanner() {
+  const el = document.getElementById("demo-banner");
+  let status;
+  try {
+    status = await api.demoStatus();
+  } catch {
+    return false; // try again on the next health check
+  }
+  if (!status?.enabled) return true;
+
+  render(el, html`
+    <div class="border-b border-amber-200 bg-amber-50 text-amber-900" role="region" aria-label="Demo information">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm">
+        <span class="inline-flex items-center rounded-full bg-amber-200/70 px-2 py-0.5 text-xs font-bold uppercase tracking-wide">Live demo</span>
+        <p class="flex-1 min-w-60">
+          Try everything: place customer orders, restock, edit or delete orders. There are no logins in this demo.
+          All data resets to a clean sample ${demoScheduleText(status)}, next at
+          <strong class="font-semibold">${fmtNextReset(status.next_reset_at)}</strong>.
+        </p>
+        <button type="button" id="demo-reset" class="btn-ghost text-amber-900 hover:bg-amber-100">Reset demo data now</button>
+      </div>
+    </div>`);
+
+  const button = $("#demo-reset", el);
+  button.addEventListener("click", async () => {
+    const ok = await confirmDialog({
+      title: "Reset the demo data?",
+      message: "Every order, batch and ledger entry is replaced with fresh sample data. Other visitors will see the reset too.",
+      confirmLabel: "Reset demo data",
+      danger: true,
+    });
+    if (!ok) return;
+    button.disabled = true;
+    try {
+      await api.resetDemo();
+      toast("Demo data reset. Reloading…", "success");
+      setTimeout(() => location.reload(), 800);
+    } catch (err) {
+      toast(err.status === 429 ? "The demo was just reset. Try again in a minute." : err.message, "error");
+      button.disabled = false;
+    }
+  });
+  return true;
 }
 
 // ---------------------------------------------------------------------------

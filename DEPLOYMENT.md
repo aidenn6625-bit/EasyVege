@@ -19,6 +19,7 @@ Do the steps in this order: each one needs a value from the one before.
 | 2. Render | API URL, e.g. `https://easyvege-api.onrender.com` | `frontend/config.js` |
 | 3. Vercel | Site URL, e.g. `https://easyvege.vercel.app` | Render `ALLOWED_ORIGINS` |
 | 4. Verify | `/health`, a live order, a push on your phone | |
+| 5. Keep it alive | An uptime monitor, a self-cleaning demo | Your LinkedIn / CV link |
 
 You need the repository on GitHub (it is: `aidenn6625-bit/easyvege`) and accounts on the
 three services. All three can sign in with GitHub.
@@ -74,7 +75,11 @@ ALTER TABLE stock_ledger      ENABLE ROW LEVEL SECURITY;
 ```
 
 ### 1.4 Add your vegetables
-The catalogue is managed in SQL (stock and orders are managed in the app). Run, with your own list:
+**Public demo (`DEMO_MODE=true`, the default in `render.yaml`): skip this step.** The demo reset
+loads its own sample vegetables, batches and orders, and replaces anything you add here.
+
+For a real shop (`DEMO_MODE=false`), the catalogue is managed in SQL (stock and orders are
+managed in the app). Run, with your own list:
 
 ```sql
 INSERT INTO products (name, unit) VALUES
@@ -118,6 +123,7 @@ Why these choices:
    | `DB_URL` | the Supabase URI from step 1.5 |
    | `ALLOWED_ORIGINS` | `https://easyvege.vercel.app` for now; you'll correct it in step 3.4 |
    | `NTFY_TOPIC` | a long random topic, e.g. `easyvege-orders-7f3c9a1e5b2d4c60` (keep it private) |
+   | `NTFY_TOKEN` | optional for now: your ntfy.sh access token, see step 4.3 (leave empty to start) |
 
    `EXPIRY_SWEEP_INTERVAL` is preset to `1m`, and Render sets `PORT` itself.
 4. **Apply**. The first build takes 2-4 minutes. In the service's **Logs** you should see:
@@ -226,6 +232,86 @@ A `500` with `"db":"disconnected"` means the API runs but cannot reach Supabase 
    The push is sent only after the order's database transaction has committed, and only for new
    customer orders (not for a repeated submit, and not for orders the admin creates).
 
+#### 4.3.1 Recommended: authenticate with an ntfy access token
+ntfy.sh limits anonymous messages **per IP address**, and Render's free tier sends outgoing
+traffic from IP addresses shared with many other apps. When those apps use up the allowance,
+your pushes fail and Render's logs show
+`ntfy notification failed ... authenticated=false err="ntfy returned 429 Too Many Requests"`.
+With a token, ntfy.sh counts the limit per account instead.
+
+1. Sign up (free) at https://ntfy.sh, top right **Sign up**.
+2. **Account**, **Access tokens**, **Create access token**. Copy it (it starts with `tk_`).
+   It is a secret: don't commit it or paste it anywhere public.
+3. Render, your service, **Environment**: add `NTFY_TOKEN` = the token. **Save, rebuild, and
+   deploy**. The logs then show `ntfy notifications enabled (authenticated with NTFY_TOKEN)`.
+4. Place another customer order (step 4.3, item 4) and check that the push arrives.
+
+Optional: under **Account**, **Reserved topics**, reserve your `NTFY_TOPIC` so nobody else can
+read or post to it. Then log in to the same account in the phone app (Settings, **Manage users**,
+server `https://ntfy.sh`) so the app can still read the topic. The Home page's
+**Send test notification** button posts without a token, so it stops working for a reserved topic
+unless you allow everyone to write to it; test with an order instead.
+
+---
+
+## 5. Keep the public demo alive (for a year or more)
+
+Goal: someone opens your link from LinkedIn months from now, on any evening, and gets a working
+site with clean sample data. Three free-tier behaviours work against that, and each has a fix.
+
+| Problem | What a visitor would see | Fix |
+|---|---|---|
+| Earlier visitors changed or deleted data (no logins) | A messy or empty demo | `DEMO_MODE` resets everything daily (5.1) |
+| Render sleeps after ~15 idle minutes | 30-60 s blank wait on the first click | Uptime monitor pings it (5.2) |
+| Supabase pauses a project after 7 days of no activity | **API up, database down** | The same pings keep the database busy (5.2) |
+
+### 5.1 Turn on the daily demo reset
+1. **Supabase, SQL Editor:** run `backend/migrations/000002_demo_state.up.sql` (as in step 1.2).
+   *Table Editor* now also lists `demo_state`, with RLS enabled.
+2. **Render, Environment:** check that `DEMO_MODE` is `true` and `DEMO_RESET_INTERVAL` is `24h`.
+   They come from `render.yaml`; add them by hand if your service was not created from the
+   Blueprint. **Save, rebuild, and deploy**.
+3. **Render, Logs** should show:
+
+   ```
+   level=WARN msg="DEMO_MODE is on: all data is replaced with sample data on schedule" reset_interval=24h0m0s
+   level=INFO msg="demo data reset" when=startup
+   ```
+
+   `demo reset failed ... is migration 000002 applied?` means step 1 was skipped. The site keeps
+   working without the banner; apply the migration and redeploy.
+4. Open the site: an amber **Live demo** banner shows the next reset time. Click
+   **Reset demo data now** once to check it.
+
+How it works: the time of the last reset is stored in the database. On every start, and every
+minute while running, the API checks whether a scheduled reset (00:00 UTC) has passed since then;
+if so, it wipes all tables and reloads sample data with dates relative to today, so the data never
+goes stale. Because the check runs on start-up before the API accepts requests, a service that
+slept through midnight still serves clean data to its first visitor.
+
+### 5.2 Add a free uptime monitor
+1. Sign up at https://uptimerobot.com (free plan).
+2. **New monitor**: type **HTTP(s)**, URL `https://<your-render-url>/health`, interval **5 minutes**.
+3. Alert contact: your email. You'll hear about outages before a recruiter does.
+
+Every ping wakes Render if needed and the API then queries the database every minute (expiry
+sweep, demo check), which keeps Supabase active. One always-on service uses about 730 of Render's
+750 free instance-hours a month: **don't run a second free Render service on the same account**.
+Check after the first week that Supabase still shows the project as *Healthy*, not *Paused*.
+
+Avoid GitHub Actions cron for this: GitHub turns off scheduled workflows in repositories with no
+commits for 60 days.
+
+### 5.3 Upkeep checklist
+
+| When | Check |
+|---|---|
+| Once after setup | UptimeRobot shows *Up*; the banner shows; Supabase is *Healthy* after 7 days |
+| Monthly (2 minutes) | Open the site; read UptimeRobot's emails if any; Render dashboard has no warnings |
+| Before an interview | Open `/health` a minute early, place one order, check the push arrives |
+| Any email from Render, Supabase, Vercel, ntfy or UptimeRobot | Read it: free-plan changes are announced by email |
+| When you no longer need it | Pause the UptimeRobot monitor; Render and Supabase then sleep and pause on their own |
+
 ---
 
 ## Troubleshooting
@@ -235,14 +321,18 @@ A `500` with `"db":"disconnected"` means the API runs but cannot reach Supabase 
 | Render logs: `prepared statement "stmtcache_..." already exists` | `DB_URL` uses a transaction pooler on a port other than 6543. Use the 6543 URI, or add `&default_query_exec_mode=simple_protocol`. |
 | `password authentication failed` | With the pooler the user is `postgres.<project-ref>`, not `postgres`. Check the password and URL-encode special characters. |
 | Timeout / `network is unreachable` on `db.<ref>.supabase.co` | That host is IPv6-only; use the pooler host from step 1.5. |
-| `/health` returns 500 after a quiet week | Free Supabase projects pause after 7 days without activity. Open the dashboard and **Restore**. |
+| `/health` returns 500 after a quiet week | Free Supabase projects pause after 7 days without activity. Open the dashboard and **Restore**, then set up step 5.2 so it does not happen again. |
 | Site says **API offline**, browser console shows *blocked by CORS policy* | `ALLOWED_ORIGINS` on Render must exactly match the site's origin (https, no trailing slash). |
 | Site says **API offline**, no CORS error | Render is waking up (wait a minute), or `PRODUCTION_API_URL` in `frontend/config.js` is wrong. |
 | No push on the phone | Topic in the app must equal `NTFY_TOPIC` exactly. Render logs show `ntfy notification failed` if sending failed; the order itself is still saved. |
+| No **Live demo** banner | `DEMO_MODE` is not `true` on Render, or migration 000002 is missing (Render logs say `demo reset failed`). |
+| Render logs: `ntfy returned 429 Too Many Requests` | ntfy.sh's per-IP limit, shared with other Render apps. Set `NTFY_TOKEN` (step 4.3.1). |
+| Render logs: `ntfy returned 401` or `403` | `NTFY_TOKEN` is wrong or revoked, or the topic is reserved by another account. Create a new token, or pick another topic. |
 
 ## Before sharing the link widely
 - **The admin pages and `/api/admin/*` endpoints have no login.** Anyone with the URL can restock,
   edit or delete orders. That's fine for a portfolio demo with sample data. Before real use, add
   authentication (e.g. a shared admin token checked by middleware, or Supabase Auth).
-- **ntfy.sh topics are public by name.** Keep `NTFY_TOPIC` long and random, and don't commit it.
+- **ntfy.sh topics are public by name.** Keep `NTFY_TOPIC` long and random, and don't commit it,
+  or reserve it with an account (step 4.3.1). Never commit `NTFY_TOKEN` either.
 - **Dates are UTC.** Batch expiry and "today" follow the database's UTC calendar.
