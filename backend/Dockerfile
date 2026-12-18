@@ -4,7 +4,7 @@
 #   docker run -p 8080:8080 -e DB_URL=... -e ALLOWED_ORIGINS=... easyvege-api
 #
 # Stage 1 compiles a static binary; stage 2 is a ~2 MB distroless base with CA
-# certificates (needed for TLS to Supabase and ntfy.sh) and no shell, running as
+# certificates (needed for TLS to Supabase and Telegram) and no shell, running as
 # a non-root user. Final image is about 20 MB.
 
 # ---- build ----

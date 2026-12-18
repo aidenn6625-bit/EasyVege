@@ -41,7 +41,7 @@ func newEnv(t *testing.T) *env {
 	return &env{t: t, pool: pool, srv: srv, notifier: n}
 }
 
-// fakeNotifier records OrderPlaced calls instead of calling ntfy.
+// fakeNotifier records OrderPlaced calls instead of calling Telegram.
 type fakeNotifier struct {
 	mu     sync.Mutex
 	placed []orders.Order

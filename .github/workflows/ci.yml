@@ -151,7 +151,7 @@ jobs:
 
       - name: Run Playwright tests
         # Starts `go run ./cmd/api` and `go run ./cmd/web` from backend/ against a
-        # fresh easyvege_e2e database, with NTFY_TOPIC empty (no real pushes).
+        # fresh easyvege_e2e database, with Telegram alerts off (no real messages).
         run: npx playwright test
 
       - name: Upload Playwright report

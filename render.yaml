@@ -23,9 +23,9 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS          # your Vercel URL, e.g. https://easyvege.vercel.app
         sync: false
-      - key: NTFY_TOPIC               # long, unguessable topic; leave empty to disable pushes
+      - key: TELEGRAM_BOT_TOKEN       # from @BotFather; secret. Empty = no order alerts
         sync: false
-      - key: NTFY_TOKEN               # optional ntfy.sh access token (tk_...); avoids shared-IP 429s
+      - key: TELEGRAM_CHAT_ID         # your chat id from getUpdates (see DEPLOYMENT.md 4.3)
         sync: false
       - key: EXPIRY_SWEEP_INTERVAL
         value: 1m

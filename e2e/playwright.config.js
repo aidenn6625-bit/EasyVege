@@ -7,8 +7,8 @@
 //   4. runs tests/*.spec.js in Chromium, then stops both servers.
 //
 // The ports differ from the dev defaults (8080 / 5500), so the suite can run
-// while your own dev servers are up. ntfy is disabled (empty NTFY_TOPIC) so
-// tests never send real push notifications.
+// while your own dev servers are up. Telegram alerts are disabled (empty
+// TELEGRAM_* settings) so tests never send real messages.
 import { defineConfig, devices } from "@playwright/test";
 import { e2eDbUrl } from "./scripts/db.js";
 
@@ -58,7 +58,8 @@ export default defineConfig({
         DB_URL: e2eDbUrl(),
         PORT: String(API_PORT),
         ALLOWED_ORIGINS: WEB_URL,
-        NTFY_TOPIC: "", // never push real notifications from tests
+        TELEGRAM_BOT_TOKEN: "", // never send real alerts from tests
+        TELEGRAM_CHAT_ID: "",
         EXPIRY_SWEEP_INTERVAL: "1m",
       },
     },

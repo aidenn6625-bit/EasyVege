@@ -18,7 +18,7 @@ can explain every kilo.**
 **Live demo:** _coming soon: `https://<your-site>.vercel.app`_ · **API health:** _`https://<your-api>.onrender.com/health`_
 
 Restaurants and cafés order vegetables for their company; the admin manages deliveries (batches
-with expiry dates) and orders, and gets a phone push for every new order. Under the hood every
+with expiry dates) and orders, and gets a Telegram alert for every new order. Under the hood every
 stock movement is transactional, locked against races, and recorded in an append-only ledger.
 
 ## Screenshots
@@ -32,7 +32,7 @@ tomorrow in amber), restock form, and the immutable ledger with all four movemen
 |---|---|
 | ![Customer order page with live stock and an Out of Stock vegetable](docs/screenshots/customer-order.png) | ![Order modal showing request 1 created (201) and request 2 ignored as a duplicate (200)](docs/screenshots/customer-order-confirmed.png) |
 | **Admin orders** | **Home: role selector and phone alerts** |
-| ![Admin orders with active, expired and deleted orders and latest stock movements](docs/screenshots/admin-orders.png) | ![Home page with Customer Order and Admin Portal cards and ntfy settings](docs/screenshots/home.png) |
+| ![Admin orders with active, expired and deleted orders and latest stock movements](docs/screenshots/admin-orders.png) | ![Home page with Customer Order and Admin Portal cards](docs/screenshots/home.png) |
 
 <sub>Captured from the real app with demo data by `npm run screenshots` in `e2e/`.</sub>
 
@@ -55,8 +55,8 @@ tomorrow in amber), restock form, and the immutable ledger with all four movemen
   last kilo: in the test, **25 simultaneous buyers race for 10 kg and exactly 10 succeed**. The
   idempotency key (created when the order form opens) is claimed with `INSERT … ON CONFLICT DO
   NOTHING` inside the transaction, so a double-click or network retry creates **one** order. A
-  real double-click is verified in Playwright. The phone push is sent only **after COMMIT** and in
-  the background, so it never announces a rolled-back order and a slow push service never delays
+  real double-click is verified in Playwright. The Telegram alert is sent only **after COMMIT** and in
+  the background, so it never announces a rolled-back order and a slow messaging service never delays
   checkout.
 
 ## Architecture
@@ -66,7 +66,7 @@ flowchart LR
     B[Browser<br/>HTML + Tailwind + ES modules] -->|static files| V[Vercel]
     B -->|JSON / CORS| API[Go API<br/>net/http + pgx v5<br/>Docker on Render]
     API -->|transactions, row locks| DB[(PostgreSQL 16<br/>Supabase, via pooler)]
-    API -->|after commit| N[ntfy.sh] --> P[Admin phone]
+    API -->|after commit| T[Telegram Bot API] --> P[Owner phone]
 ```
 
 ## Data model
@@ -129,7 +129,7 @@ erDiagram
 | API | Go 1.25, standard `net/http` router, `pgx/v5` | Small, fast, explicit SQL and transactions; no framework magic |
 | Database | PostgreSQL 16 (Supabase in production) | Row locks, `CHECK` constraints, partial indexes for FEFO |
 | Frontend | HTML, Tailwind CSS (CDN), vanilla ES modules | No build step; deploys as static files |
-| Notifications | ntfy.sh | One HTTP POST, free phone push |
+| Notifications | Telegram Bot API | One HTTPS POST, free, rate-limited per bot (not per shared IP) |
 | Tests | Go integration tests, Playwright (Chromium) | Real database and real browser, not mocks |
 | CI/CD | GitHub Actions, Docker, Render, Vercel | Every push tested, including through a transaction pooler |
 
@@ -203,7 +203,7 @@ backend/
   internal/api/         routes, CORS, JSON in/out, error -> status mapping
   internal/inventory/   batches, FEFO allocation, stock ledger, exact decimal Qty type
   internal/orders/      create / edit / delete orders, RunExpirySweep
-  internal/notify/      ntfy push notifications (sent after commit)
+  internal/notify/      Telegram order alerts (sent after commit, token never logged)
   internal/demo/        public demo: scheduled reset to fresh sample data (DEMO_MODE)
   internal/db/          pgx pool (Supabase pooler aware), error helpers
   migrations/           versioned schema (NNNNNN_name.up/down.sql)

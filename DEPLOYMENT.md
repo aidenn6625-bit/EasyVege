@@ -1,14 +1,14 @@
 # Deploying EasyVege
 
 Everything below runs on free tiers: **Supabase** (PostgreSQL), **Render** (Go API in Docker),
-**Vercel** (static frontend) and **ntfy.sh** (phone push notifications).
+**Vercel** (static frontend) and a **Telegram bot** (instant order alerts on your phone).
 
 ```mermaid
 flowchart LR
     U[Browser] -->|HTML / JS| V[Vercel<br/>frontend/]
     U -->|JSON API + CORS| R[Render<br/>Go API, Docker]
     R -->|pgx, TLS, port 6543| S[(Supabase<br/>PostgreSQL via pooler)]
-    R -->|POST after commit| N[ntfy.sh] -->|push| P[Admin phone]
+    R -->|sendMessage after commit| T[Telegram Bot API] -->|message| P[Owner's phone]
 ```
 
 Do the steps in this order: each one needs a value from the one before.
@@ -18,7 +18,7 @@ Do the steps in this order: each one needs a value from the one before.
 | 1. Supabase | `DB_URL` | Render |
 | 2. Render | API URL, e.g. `https://easyvege-api.onrender.com` | `frontend/config.js` |
 | 3. Vercel | Site URL, e.g. `https://easyvege.vercel.app` | Render `ALLOWED_ORIGINS` |
-| 4. Verify | `/health`, a live order, a push on your phone | |
+| 4. Verify | `/health`, a live order, a Telegram alert on your phone | |
 | 5. Keep it alive | An uptime monitor, a self-cleaning demo | Your LinkedIn / CV link |
 
 You need the repository on GitHub (it is: `aidenn6625-bit/easyvege`) and accounts on the
@@ -122,8 +122,8 @@ Why these choices:
    |---|---|
    | `DB_URL` | the Supabase URI from step 1.5 |
    | `ALLOWED_ORIGINS` | `https://easyvege.vercel.app` for now; you'll correct it in step 3.4 |
-   | `NTFY_TOPIC` | a long random topic, e.g. `easyvege-orders-7f3c9a1e5b2d4c60` (keep it private) |
-   | `NTFY_TOKEN` | optional for now: your ntfy.sh access token, see step 4.3 (leave empty to start) |
+   | `TELEGRAM_BOT_TOKEN` | leave empty for now; set it in step 4.3 |
+   | `TELEGRAM_CHAT_ID` | leave empty for now; set it in step 4.3 |
 
    `EXPIRY_SWEEP_INTERVAL` is preset to `1m`, and Render sets `PORT` itself.
 4. **Apply**. The first build takes 2-4 minutes. In the service's **Logs** you should see:
@@ -213,44 +213,40 @@ A `500` with `"db":"disconnected"` means the API runs but cannot reach Supabase 
 2. **Admin Inventory**, **Restock Batch**: add stock for a vegetable with an expiry date a few
    days ahead. The stock card and the ledger (`+ restock`) update.
 
-### 4.3 Live push notification on your phone
-1. Install **ntfy** on your phone: Google Play / F-Droid (Android) or the App Store (iPhone).
-   Allow notifications.
-2. In the app tap **+** (*Subscribe to topic*), enter exactly the `NTFY_TOPIC` you set on Render,
-   leave the server as `ntfy.sh`, and subscribe.
-3. Optional check: on the site's **Home** page enter the same topic and press
-   **Send test notification**. It should arrive within seconds.
-4. Open **Customer Order** on the live site, order a vegetable with any company name, and
-   confirm. Within a few seconds the phone shows:
+### 4.3 Order alerts on your phone (Telegram)
+Every new customer order is sent to your Telegram by a bot you own. It is free, and Telegram
+rate-limits per bot rather than per IP address, so it works from Render's shared outgoing IPs.
+
+1. **Create the bot.** In Telegram, open **@BotFather** (blue tick), send `/newbot`, choose a
+   name (e.g. *EasyVege Orders*) and a username ending in `bot` (e.g. `easyvege_orders_bot`).
+   BotFather replies with the **bot token**, like `123456789:AAE...`. It is a secret: anyone with
+   it can send messages as your bot. Don't commit it or paste it anywhere public.
+2. **Start a chat with it.** Tap the link BotFather gives you (`t.me/<username>`) and press
+   **Start**. A bot can only message people who started it first.
+3. **Find your chat id.** In a browser open
+   `https://api.telegram.org/bot<token>/getUpdates` (your token in place of `<token>`, keeping the
+   word `bot` in front of it). Find `"chat":{"id":123456789,...` and copy the number.
+   If the page shows `"result":[]`, send your bot another message and reload.
+4. **Render, Environment:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, then
+   **Save, rebuild, and deploy**. The logs show `telegram order alerts enabled`.
+5. Open **Customer Order** on the live site, order a vegetable with any company name, and
+   confirm. Within a few seconds Telegram shows:
 
    ```
-   New order: Green Leaf Cafe
+   🛒 New order: Green Leaf Cafe
    Tomato: 5 kg
-   Order 6f1c... - hold expires 2026-12-19 10:04 UTC
+   Order 6f1c... · hold expires 2026-12-19 10:04 UTC
    ```
 
-   The push is sent only after the order's database transaction has committed, and only for new
+   The alert is sent only after the order's database transaction has committed, and only for new
    customer orders (not for a repeated submit, and not for orders the admin creates).
 
-#### 4.3.1 Recommended: authenticate with an ntfy access token
-ntfy.sh limits anonymous messages **per IP address**, and Render's free tier sends outgoing
-traffic from IP addresses shared with many other apps. When those apps use up the allowance,
-your pushes fail and Render's logs show
-`ntfy notification failed ... authenticated=false err="ntfy returned 429 Too Many Requests"`.
-With a token, ntfy.sh counts the limit per account instead.
+To check the bot without placing an order, run this in PowerShell on your own computer
+(your token and chat id in place of the placeholders):
 
-1. Sign up (free) at https://ntfy.sh, top right **Sign up**.
-2. **Account**, **Access tokens**, **Create access token**. Copy it (it starts with `tk_`).
-   It is a secret: don't commit it or paste it anywhere public.
-3. Render, your service, **Environment**: add `NTFY_TOKEN` = the token. **Save, rebuild, and
-   deploy**. The logs then show `ntfy notifications enabled (authenticated with NTFY_TOKEN)`.
-4. Place another customer order (step 4.3, item 4) and check that the push arrives.
-
-Optional: under **Account**, **Reserved topics**, reserve your `NTFY_TOPIC` so nobody else can
-read or post to it. Then log in to the same account in the phone app (Settings, **Manage users**,
-server `https://ntfy.sh`) so the app can still read the topic. The Home page's
-**Send test notification** button posts without a token, so it stops working for a reserved topic
-unless you allow everyone to write to it; test with an order instead.
+```powershell
+Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot<token>/sendMessage" -Body @{ chat_id = "<chat id>"; text = "EasyVege test" }
+```
 
 ---
 
@@ -308,8 +304,8 @@ commits for 60 days.
 |---|---|
 | Once after setup | UptimeRobot shows *Up*; the banner shows; Supabase is *Healthy* after 7 days |
 | Monthly (2 minutes) | Open the site; read UptimeRobot's emails if any; Render dashboard has no warnings |
-| Before an interview | Open `/health` a minute early, place one order, check the push arrives |
-| Any email from Render, Supabase, Vercel, ntfy or UptimeRobot | Read it: free-plan changes are announced by email |
+| Before an interview | Open `/health` a minute early, place one order, check the Telegram alert arrives |
+| Any email from Render, Supabase, Vercel or UptimeRobot | Read it: free-plan changes are announced by email |
 | When you no longer need it | Pause the UptimeRobot monitor; Render and Supabase then sleep and pause on their own |
 
 ---
@@ -324,15 +320,16 @@ commits for 60 days.
 | `/health` returns 500 after a quiet week | Free Supabase projects pause after 7 days without activity. Open the dashboard and **Restore**, then set up step 5.2 so it does not happen again. |
 | Site says **API offline**, browser console shows *blocked by CORS policy* | `ALLOWED_ORIGINS` on Render must exactly match the site's origin (https, no trailing slash). |
 | Site says **API offline**, no CORS error | Render is waking up (wait a minute), or `PRODUCTION_API_URL` in `frontend/config.js` is wrong. |
-| No push on the phone | Topic in the app must equal `NTFY_TOPIC` exactly. Render logs show `ntfy notification failed` if sending failed; the order itself is still saved. |
+| No Telegram alert, logs say `telegram order alerts disabled` | One or both of `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` is missing on Render. |
+| Logs: `telegram notification failed ... 401 Unauthorized` | The bot token is wrong or was revoked in @BotFather. Copy it again. |
+| Logs: `telegram notification failed ... 400 Bad Request: chat not found` | Wrong `TELEGRAM_CHAT_ID`, or you never pressed **Start** in the bot's chat (step 4.3). |
+| Logs: `telegram notification failed ... 403 Forbidden: bot was blocked by the user` | You blocked or deleted the bot chat. Open it and press **Start** again. |
 | No **Live demo** banner | `DEMO_MODE` is not `true` on Render, or migration 000002 is missing (Render logs say `demo reset failed`). |
-| Render logs: `ntfy returned 429 Too Many Requests` | ntfy.sh's per-IP limit, shared with other Render apps. Set `NTFY_TOKEN` (step 4.3.1). |
-| Render logs: `ntfy returned 401` or `403` | `NTFY_TOKEN` is wrong or revoked, or the topic is reserved by another account. Create a new token, or pick another topic. |
 
 ## Before sharing the link widely
 - **The admin pages and `/api/admin/*` endpoints have no login.** Anyone with the URL can restock,
   edit or delete orders. That's fine for a portfolio demo with sample data. Before real use, add
   authentication (e.g. a shared admin token checked by middleware, or Supabase Auth).
-- **ntfy.sh topics are public by name.** Keep `NTFY_TOPIC` long and random, and don't commit it,
-  or reserve it with an account (step 4.3.1). Never commit `NTFY_TOKEN` either.
+- **The Telegram bot token is a secret.** Keep it only in Render's Environment (and your local
+  `.env`, which git ignores). If it leaks, open @BotFather, `/revoke`, and set the new token.
 - **Dates are UTC.** Batch expiry and "today" follow the database's UTC calendar.

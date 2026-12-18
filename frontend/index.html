@@ -66,45 +66,14 @@
           <a href="admin-orders.html" class="btn-secondary">Orders</a>
         </div>
 
-        <!-- Notification setup (demo) -->
-        <form id="notify-form" class="mt-6 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" novalidate>
-          <div>
-            <h3 class="text-sm font-semibold text-slate-900">Admin phone notifications</h3>
-            <p class="hint">New customer orders are pushed to the admin's phone through <a class="underline" href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>.</p>
-          </div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label class="label" for="admin-phone">Admin phone</label>
-              <input id="admin-phone" class="input" type="tel" autocomplete="tel" placeholder="+60 12-345 6789">
-              <p class="hint">Label only, kept in this browser.</p>
-            </div>
-            <div>
-              <label class="label" for="ntfy-topic">ntfy topic <span class="font-normal text-slate-400">(optional)</span></label>
-              <div class="flex gap-2">
-                <input id="ntfy-topic" class="input font-mono" type="text" spellcheck="false" placeholder="easyvege-orders-…">
-                <button type="button" id="gen-topic" class="btn-ghost" title="Generate an unguessable topic">↻</button>
-              </div>
-              <p class="hint">Letters, numbers, - and _ only.</p>
-            </div>
-          </div>
-          <div id="notify-msg"></div>
-          <div class="flex flex-wrap gap-2">
-            <button type="submit" class="btn-primary">Save</button>
-            <button type="button" id="test-notify" class="btn-secondary">Send test notification</button>
-          </div>
-          <details class="text-sm text-slate-600">
-            <summary class="cursor-pointer font-medium text-slate-700">How phone alerts work</summary>
-            <ol class="mt-2 list-decimal space-y-1 pl-5">
-              <li>Install the free <strong>ntfy</strong> app on the admin phone.</li>
-              <li>In the app, subscribe to the topic above <span id="subscribe-link"></span>.</li>
-              <li>Set <code class="font-mono text-xs">NTFY_TOPIC</code> in the backend's <code class="font-mono text-xs">.env</code> to the same topic and restart the backend.</li>
-              <li>Every new customer order now arrives on the phone with the company name and items.</li>
-            </ol>
-            <p class="hint mt-2">The real order alerts are sent by the backend after each order is saved, using its
-              <code class="font-mono">NTFY_TOPIC</code>. The topic saved here is used for the test button and the
-              subscribe link. Topics on ntfy.sh are public to anyone who knows the name, so keep it unguessable.</p>
-          </details>
-        </form>
+        <!-- Order alerts (sent by the backend; nothing to configure here) -->
+        <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <h3 class="text-sm font-semibold text-slate-900">Instant order alerts</h3>
+          <p class="hint">
+            Every new customer order is sent to the shop owner's Telegram the moment it is saved,
+            with the company name and items. Orders the admin creates here are not announced.
+          </p>
+        </div>
       </article>
     </section>
   </main>

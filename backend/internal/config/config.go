@@ -22,14 +22,10 @@ type Config struct {
 	Port           string
 	AllowedOrigins []string
 
-	// NtfyURL is the ntfy server (default https://ntfy.sh); NtfyTopic is the
-	// topic new-order notifications are posted to. An empty topic disables them.
-	// NtfyToken is an optional ntfy access token (tk_...). With it, ntfy.sh
-	// rate-limits per account instead of per IP (Render's outbound IPs are
-	// shared, so anonymous posts can hit 429), and a reserved topic accepts posts.
-	NtfyURL   string
-	NtfyTopic string
-	NtfyToken string
+	// TelegramBotToken (from @BotFather) and TelegramChatID (the owner's chat)
+	// enable new-order alerts. If either is empty, alerts are off.
+	TelegramBotToken string
+	TelegramChatID   string
 
 	// ExpirySweepInterval is how often the background sweeper runs.
 	ExpirySweepInterval time.Duration
@@ -68,20 +64,16 @@ func LoadDotEnv() (string, error) {
 // Load reads the configuration from the environment.
 func Load() (Config, error) {
 	cfg := Config{
-		DBURL:     os.Getenv("DB_URL"),
-		Port:      os.Getenv("PORT"),
-		NtfyURL:   strings.TrimRight(os.Getenv("NTFY_URL"), "/"),
-		NtfyTopic: strings.TrimSpace(os.Getenv("NTFY_TOPIC")),
-		NtfyToken: strings.TrimSpace(os.Getenv("NTFY_TOKEN")),
+		DBURL:            os.Getenv("DB_URL"),
+		Port:             os.Getenv("PORT"),
+		TelegramBotToken: strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN")),
+		TelegramChatID:   strings.TrimSpace(os.Getenv("TELEGRAM_CHAT_ID")),
 	}
 	if cfg.DBURL == "" {
 		return Config{}, errors.New("DB_URL is required")
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"
-	}
-	if cfg.NtfyURL == "" {
-		cfg.NtfyURL = "https://ntfy.sh"
 	}
 	for _, o := range strings.Split(os.Getenv("ALLOWED_ORIGINS"), ",") {
 		if o = strings.TrimSpace(o); o != "" {

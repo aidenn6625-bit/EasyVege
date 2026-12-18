@@ -78,9 +78,6 @@ test("seed demo data and capture all pages", async ({ page, request, db }) => {
 
   // --------------------------------------------------------------- pages
   await page.goto("/index.html");
-  await page.locator("#admin-phone").fill("+60 12-345 6789");
-  await page.locator("#ntfy-topic").fill("easyvege-orders-7f3c9a1e5b2d4c60");
-  await page.locator("#ntfy-topic").evaluate((el) => { el.blur(); el.scrollLeft = 0; }); // no focus ring
   await capture(page, "home");
 
   await page.goto("/admin-inventory.html");

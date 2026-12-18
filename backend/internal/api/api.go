@@ -7,7 +7,7 @@
 //	GET    /api/products             products with available stock and FEFO batch breakdown
 //	POST   /api/batches              restock (adds a batch, '+restock' ledger row)
 //	GET    /api/ledger               stock ledger, newest first (?product_id=&order_id=&limit=)
-//	POST   /api/orders               customer order (idempotent, FEFO, ntfy after commit)
+//	POST   /api/orders               customer order (idempotent, FEFO, Telegram alert after commit)
 //	GET    /api/orders               orders (?status=active,expired,deleted|all; default active,expired)
 //	POST   /api/admin/orders         manual order (same logic, no notification)
 //	PUT    /api/admin/orders/{id}    edit company_name and/or items

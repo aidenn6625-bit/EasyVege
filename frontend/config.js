@@ -17,9 +17,6 @@ export const config = {
   // window.EASYVEGE_API_BASE_URL before the page loads; normal visitors never do.
   apiBaseUrl: globalThis.EASYVEGE_API_BASE_URL ?? (isLocal ? LOCAL_API_URL : PRODUCTION_API_URL),
 
-  // ntfy server used by the Home page's "Send test notification" button.
-  ntfyBaseUrl: "https://ntfy.sh",
-
   // How often dashboards and the customer page reload stock (milliseconds).
   refreshIntervalMs: 10_000,
 };

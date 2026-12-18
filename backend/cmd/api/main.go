@@ -57,14 +57,14 @@ func run(log *slog.Logger) error {
 		"host", pool.Config().ConnConfig.Host, "port", pool.Config().ConnConfig.Port,
 		"query_exec_mode", pool.Config().ConnConfig.DefaultQueryExecMode.String())
 
-	ntfy := notify.NewNtfy(cfg.NtfyURL, cfg.NtfyTopic, cfg.NtfyToken, log)
+	telegram := notify.NewTelegram(notify.TelegramAPI, cfg.TelegramBotToken, cfg.TelegramChatID, log)
 	switch {
-	case ntfy == nil:
-		log.Warn("NTFY_TOPIC is empty: new-order notifications are disabled")
-	case cfg.NtfyToken == "":
-		log.Info("ntfy notifications enabled (anonymous; set NTFY_TOKEN to avoid shared-IP rate limits)")
+	case telegram != nil:
+		log.Info("telegram order alerts enabled")
+	case cfg.TelegramBotToken != "" || cfg.TelegramChatID != "":
+		log.Warn("telegram order alerts disabled: set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID")
 	default:
-		log.Info("ntfy notifications enabled (authenticated with NTFY_TOKEN)")
+		log.Info("telegram order alerts disabled (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are empty)")
 	}
 
 	// Public demo: if a scheduled reset came due while the server was down or
@@ -100,7 +100,7 @@ func run(log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           api.NewHandler(pool, ntfy, cfg.AllowedOrigins, log, api.WithDemo(demoResetter)),
+		Handler:           api.NewHandler(pool, telegram, cfg.AllowedOrigins, log, api.WithDemo(demoResetter)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -128,6 +128,6 @@ func run(log *slog.Logger) error {
 	stop()
 	<-sweeperDone
 	<-demoDone
-	ntfy.Wait() // let in-flight notifications finish
+	telegram.Wait() // let in-flight alerts finish
 	return err
 }
