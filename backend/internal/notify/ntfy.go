@@ -21,19 +21,23 @@ import (
 // Ntfy posts notifications asynchronously. The zero topic disables it.
 type Ntfy struct {
 	endpoint string // e.g. https://ntfy.sh/easyvege-orders-...
+	token    string // optional access token, sent as "Authorization: Bearer <token>"
 	client   *http.Client
 	log      *slog.Logger
 	wg       sync.WaitGroup
 }
 
 // NewNtfy returns a notifier for baseURL/topic, or nil if topic is empty.
-// A nil *Ntfy is safe to use and does nothing.
-func NewNtfy(baseURL, topic string, log *slog.Logger) *Ntfy {
+// A nil *Ntfy is safe to use and does nothing. token is optional: when set,
+// every post is authenticated with it, so ntfy rate-limits per account rather
+// than per (possibly shared) IP address.
+func NewNtfy(baseURL, topic, token string, log *slog.Logger) *Ntfy {
 	if topic == "" {
 		return nil
 	}
 	return &Ntfy{
 		endpoint: strings.TrimRight(baseURL, "/") + "/" + url.PathEscape(topic),
+		token:    token,
 		client:   &http.Client{Timeout: 10 * time.Second},
 		log:      log,
 	}
@@ -54,7 +58,8 @@ func (n *Ntfy) OrderPlaced(o orders.Order) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := n.post(ctx, title, body); err != nil {
-			n.log.Warn("ntfy notification failed; the order itself is saved", "order_id", o.ID, "err", err)
+			n.log.Warn("ntfy notification failed; the order itself is saved",
+				"order_id", o.ID, "authenticated", n.token != "", "err", err)
 		}
 	}()
 }
@@ -73,6 +78,9 @@ func (n *Ntfy) post(ctx context.Context, title, body string) error {
 	}
 	req.Header.Set("Title", title)
 	req.Header.Set("Tags", "shopping_cart")
+	if n.token != "" {
+		req.Header.Set("Authorization", "Bearer "+n.token)
+	}
 	resp, err := n.client.Do(req)
 	if err != nil {
 		return err
